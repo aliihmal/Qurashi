@@ -40,6 +40,18 @@ function ProductsPageInner() {
     setQuery(queryParam);
   }
 
+  // Fallback: on mount, read the real URL — covers any case where
+  // useSearchParams is stale after a soft navigation.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const p = new URLSearchParams(window.location.search);
+      setCategory(p.get("category") ?? "all");
+      setQuery(p.get("q") ?? "");
+    }, 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function syncUrl(nextCategory: string, nextQuery: string) {
     const params = new URLSearchParams();
     if (nextCategory !== "all") params.set("category", nextCategory);
