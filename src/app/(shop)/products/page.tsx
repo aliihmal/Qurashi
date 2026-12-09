@@ -86,7 +86,9 @@ function ProductsPageInner() {
   }
 
   function selectCategory(cat: string) {
-    router.replace(buildUrl(cat, query), { scroll: false });
+    // Picking a category clears any active search — show the full category.
+    setSearchInput("");
+    router.replace(buildUrl(cat, ""), { scroll: false });
   }
 
   const [searchInput, setSearchInput] = useState(query);
