@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { SearchX, Search } from "lucide-react";
-import { getAllProducts } from "@/lib/api/products";
+import { getAllProducts, getProductsByCategory } from "@/lib/api/products";
 import { getCategories } from "@/lib/api/categories";
 import { ProductCard } from "@/components/storefront/product-card";
 import { Reveal, Stagger, staggerItem } from "@/components/motion/reveal";
@@ -27,11 +27,20 @@ function ProductsPageInner() {
   const query = searchParams.get("q") ?? "";
   const [sort, setSort] = useState<SortKey>("featured");
 
+  // Category pages hit GET /product/GetByCat/:cat; "all" hits getAllProduct.
+  // The query key includes the category so every navigation fetches fresh data.
   const { data: products, isLoading, isError, refetch } = useQuery({
-    queryKey: ["products", "all"],
-    queryFn: getAllProducts,
+    queryKey: ["products", category],
+    queryFn: () => (category === "all" ? getAllProducts() : getProductsByCategory(category)),
     retry: 2,
     refetchOnWindowFocus: false,
+  });
+
+  // Category chips need the full catalog's category list — fetched once and cached.
+  const { data: allProducts } = useQuery({
+    queryKey: ["products", "all"],
+    queryFn: getAllProducts,
+    staleTime: 60_000,
   });
   const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: getCategories, retry: false });
 
@@ -39,21 +48,14 @@ function ProductsPageInner() {
     const names = (
       categories && categories.length
         ? categories.map((c) => c.name)
-        : Array.from(new Set((products ?? []).map((p) => p.category).filter((c): c is string => !!c)))
+        : Array.from(new Set((allProducts ?? []).map((p) => p.category).filter((c): c is string => !!c)))
     ).filter((c): c is string => !!c);
     return ["all", ...names];
-  }, [categories, products]);
+  }, [categories, allProducts]);
 
+  // Category is applied server-side; only the text query + sort run client-side.
   const filtered = useMemo(() => {
-    if (isLoading || products === undefined) {
-      return [];
-    }
-    let list = products;
-    console.log("Products before filter:", list.length, "Category:", category, "Query:", query);
-    if (category !== "all") {
-      list = list.filter((p) => p.category?.toLowerCase() === category.toLowerCase());
-      console.log("After category filter:", list.length);
-    }
+    let list = products ?? [];
     if (query.trim()) {
       const q = query.trim().toLowerCase();
       list = list.filter(
@@ -62,7 +64,6 @@ function ProductsPageInner() {
           p.description?.toLowerCase().includes(q) ||
           p.category?.toLowerCase().includes(q),
       );
-      console.log("After query filter:", list.length);
     }
     switch (sort) {
       case "price-asc":
@@ -74,17 +75,18 @@ function ProductsPageInner() {
       default:
         return list;
     }
-  }, [products, category, query, sort, isLoading]);
+  }, [products, query, sort]);
+
+  function buildUrl(nextCategory: string, nextQuery: string) {
+    const params = new URLSearchParams();
+    if (nextCategory !== "all") params.set("category", nextCategory);
+    if (nextQuery.trim()) params.set("q", nextQuery.trim());
+    const qs = params.toString();
+    return qs ? `/products?${qs}` : "/products";
+  }
 
   function selectCategory(cat: string) {
-    const params = new URLSearchParams(searchParams);
-    if (cat === "all") {
-      params.delete("category");
-    } else {
-      params.set("category", cat);
-    }
-    const qs = params.toString();
-    router.replace(qs ? `/products?${qs}` : "/products", { scroll: false });
+    router.replace(buildUrl(cat, query), { scroll: false });
   }
 
   const [searchInput, setSearchInput] = useState(query);
@@ -92,19 +94,16 @@ function ProductsPageInner() {
     setSearchInput(query);
   }, [query]);
 
-  function onSearchChange(value: string) {
-    setSearchInput(value);
-    const params = new URLSearchParams(searchParams);
-    if (value.trim()) {
-      params.set("q", value.trim());
-    } else {
-      params.delete("q");
-    }
-    const qs = params.toString();
-    router.replace(qs ? `/products?${qs}` : "/products", { scroll: false });
-  }
-
-  console.log("Filtered result:", filtered.length, "Products");
+  // Debounce the search box so each keystroke doesn't spam the router
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (searchInput.trim() !== query.trim()) {
+        router.replace(buildUrl(category, searchInput), { scroll: false });
+      }
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-14 sm:px-10">
@@ -152,7 +151,7 @@ function ProductsPageInner() {
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
               <input
                 value={searchInput}
-                onChange={(e) => onSearchChange(e.target.value)}
+                onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search pieces…"
                 className="h-11 w-full rounded-none border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none"
                 aria-label="Search products"
@@ -203,16 +202,13 @@ function ProductsPageInner() {
           </button>
         </div>
       ) : (
-        <div>
-          <p className="mb-4 text-sm text-text-muted">Rendering {filtered.length} products</p>
-          <Stagger className="grid grid-cols-2 gap-x-6 gap-y-14 md:grid-cols-4">
-            {filtered.map((p, i) => (
-              <motion.div key={p.id} variants={staggerItem}>
-                <ProductCard product={p} priority={i < 4} />
-              </motion.div>
-            ))}
-          </Stagger>
-        </div>
+        <Stagger className="grid grid-cols-2 gap-x-6 gap-y-14 md:grid-cols-4">
+          {filtered.map((p, i) => (
+            <motion.div key={p.id} variants={staggerItem}>
+              <ProductCard product={p} priority={i < 4} />
+            </motion.div>
+          ))}
+        </Stagger>
       )}
     </div>
   );
