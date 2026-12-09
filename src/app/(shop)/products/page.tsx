@@ -45,7 +45,10 @@ function ProductsPageInner() {
   }, [categories, products]);
 
   const filtered = useMemo(() => {
-    let list = products ?? [];
+    if (isLoading || products === undefined) {
+      return [];
+    }
+    let list = products;
     console.log("Products before filter:", list.length, "Category:", category, "Query:", query);
     if (category !== "all") {
       list = list.filter((p) => p.category?.toLowerCase() === category.toLowerCase());
@@ -71,7 +74,7 @@ function ProductsPageInner() {
       default:
         return list;
     }
-  }, [products, category, query, sort]);
+  }, [products, category, query, sort, isLoading]);
 
   function selectCategory(cat: string) {
     const params = new URLSearchParams(searchParams);
