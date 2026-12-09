@@ -23,47 +23,9 @@ type SortKey = "featured" | "price-asc" | "price-desc" | "name";
 function ProductsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const categoryParam = searchParams.get("category") ?? "all";
-  const queryParam = searchParams.get("q") ?? "";
-
-  const [category, setCategory] = useState(categoryParam);
-  const [query, setQuery] = useState(queryParam);
+  const category = searchParams.get("category") ?? "all";
+  const query = searchParams.get("q") ?? "";
   const [sort, setSort] = useState<SortKey>("featured");
-
-  // URL is the source of truth. Adjust local state during render when the
-  // params actually change (React's documented pattern — no effect needed).
-  // Our own debounced writes echo back identical values and are no-ops.
-  const [synced, setSynced] = useState({ c: categoryParam, q: queryParam });
-  if (synced.c !== categoryParam || synced.q !== queryParam) {
-    setSynced({ c: categoryParam, q: queryParam });
-    setCategory(categoryParam);
-    setQuery(queryParam);
-  }
-
-  // Fallback: on mount, read the real URL — covers any case where
-  // useSearchParams is stale after a soft navigation.
-  useEffect(() => {
-    const id = setTimeout(() => {
-      const p = new URLSearchParams(window.location.search);
-      setCategory(p.get("category") ?? "all");
-      setQuery(p.get("q") ?? "");
-    }, 0);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function syncUrl(nextCategory: string, nextQuery: string) {
-    const params = new URLSearchParams();
-    if (nextCategory !== "all") params.set("category", nextCategory);
-    if (nextQuery.trim()) params.set("q", nextQuery.trim());
-    const qs = params.toString();
-    router.replace(qs ? `/products?${qs}` : "/products", { scroll: false });
-  }
-
-  function selectCategory(cat: string) {
-    setCategory(cat);
-    syncUrl(cat, query);
-  }
 
   const { data: products, isLoading, isError, refetch } = useQuery({
     queryKey: ["products", "all"],
@@ -72,19 +34,6 @@ function ProductsPageInner() {
     refetchOnWindowFocus: false,
   });
   const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: getCategories, retry: false });
-
-  // Debounced write-through for the search box
-  useEffect(() => {
-    const t = setTimeout(() => syncUrl(category, query), 350);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
-
-  // Refetch products when URL params change (covers edge cases where stale cache persists)
-  useEffect(() => {
-    refetch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoryParam, queryParam]);
 
   const allCategories = useMemo(() => {
     const names = (
@@ -120,6 +69,34 @@ function ProductsPageInner() {
         return list;
     }
   }, [products, category, query, sort]);
+
+  function selectCategory(cat: string) {
+    const params = new URLSearchParams(searchParams);
+    if (cat === "all") {
+      params.delete("category");
+    } else {
+      params.set("category", cat);
+    }
+    const qs = params.toString();
+    router.replace(qs ? `/products?${qs}` : "/products", { scroll: false });
+  }
+
+  const [searchInput, setSearchInput] = useState(query);
+  useEffect(() => {
+    setSearchInput(query);
+  }, [query]);
+
+  function onSearchChange(value: string) {
+    setSearchInput(value);
+    const params = new URLSearchParams(searchParams);
+    if (value.trim()) {
+      params.set("q", value.trim());
+    } else {
+      params.delete("q");
+    }
+    const qs = params.toString();
+    router.replace(qs ? `/products?${qs}` : "/products", { scroll: false });
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-14 sm:px-10">
@@ -166,8 +143,8 @@ function ProductsPageInner() {
             <div className="relative flex-1 sm:w-64">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
               <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                value={searchInput}
+                onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search pieces…"
                 className="h-11 w-full rounded-none border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-text-muted focus:border-primary focus:outline-none"
                 aria-label="Search products"
@@ -211,10 +188,7 @@ function ProductsPageInner() {
           <p className="font-serif text-2xl">Nothing found</p>
           <p className="text-sm text-text-muted">Try a different search or category.</p>
           <button
-            onClick={() => {
-              setCategory("all");
-              setQuery("");
-            }}
+            onClick={() => selectCategory("all")}
             className="mt-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-primary underline underline-offset-8 transition-colors hover:text-secondary"
           >
             Clear filters
