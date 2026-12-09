@@ -72,10 +72,17 @@ function ProductsPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
+  // Refetch products when URL params change (covers edge cases where stale cache persists)
+  useEffect(() => {
+    refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryParam, queryParam]);
+
   const { data: products, isLoading, isError, refetch } = useQuery({
     queryKey: ["products", "all"],
     queryFn: getAllProducts,
     retry: 2,
+    refetchOnWindowFocus: false,
   });
   const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: getCategories, retry: false });
 

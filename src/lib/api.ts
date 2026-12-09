@@ -9,6 +9,10 @@ export const api = axios.create({
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // 401 is expected when not logged in — don't log as error
+    if (error.response?.status === 401) {
+      return Promise.reject(error);
+    }
     const message =
       error.response?.data?.message ??
       error.response?.data?.error ??
