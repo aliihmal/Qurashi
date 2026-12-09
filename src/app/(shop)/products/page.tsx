@@ -65,6 +65,14 @@ function ProductsPageInner() {
     syncUrl(cat, query);
   }
 
+  const { data: products, isLoading, isError, refetch } = useQuery({
+    queryKey: ["products", "all"],
+    queryFn: getAllProducts,
+    retry: 2,
+    refetchOnWindowFocus: false,
+  });
+  const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: getCategories, retry: false });
+
   // Debounced write-through for the search box
   useEffect(() => {
     const t = setTimeout(() => syncUrl(category, query), 350);
@@ -77,14 +85,6 @@ function ProductsPageInner() {
     refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryParam, queryParam]);
-
-  const { data: products, isLoading, isError, refetch } = useQuery({
-    queryKey: ["products", "all"],
-    queryFn: getAllProducts,
-    retry: 2,
-    refetchOnWindowFocus: false,
-  });
-  const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: getCategories, retry: false });
 
   const allCategories = useMemo(() => {
     const names = (
