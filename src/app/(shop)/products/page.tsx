@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { SearchX, Search } from "lucide-react";
@@ -22,12 +22,18 @@ type SortKey = "featured" | "price-asc" | "price-desc" | "name";
 
 function ProductsPageInner() {
   const searchParams = useSearchParams();
-  const initialCategory = searchParams.get("category") ?? "all";
-  const initialQuery = searchParams.get("q") ?? "";
+  const categoryParam = searchParams.get("category") ?? "all";
+  const queryParam = searchParams.get("q") ?? "";
 
-  const [category, setCategory] = useState(initialCategory);
-  const [query, setQuery] = useState(initialQuery);
+  const [category, setCategory] = useState(categoryParam);
+  const [query, setQuery] = useState(queryParam);
   const [sort, setSort] = useState<SortKey>("featured");
+
+  // Keep filters in sync when navigating between ?category= / ?q= links
+  useEffect(() => {
+    setCategory(categoryParam);
+    setQuery(queryParam);
+  }, [categoryParam, queryParam]);
 
   const { data: products, isLoading } = useQuery({
     queryKey: ["products", "all"],
