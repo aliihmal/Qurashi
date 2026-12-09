@@ -46,8 +46,10 @@ function ProductsPageInner() {
 
   const filtered = useMemo(() => {
     let list = products ?? [];
+    console.log("Products before filter:", list.length, "Category:", category, "Query:", query);
     if (category !== "all") {
       list = list.filter((p) => p.category?.toLowerCase() === category.toLowerCase());
+      console.log("After category filter:", list.length);
     }
     if (query.trim()) {
       const q = query.trim().toLowerCase();
@@ -57,6 +59,7 @@ function ProductsPageInner() {
           p.description?.toLowerCase().includes(q) ||
           p.category?.toLowerCase().includes(q),
       );
+      console.log("After query filter:", list.length);
     }
     switch (sort) {
       case "price-asc":
