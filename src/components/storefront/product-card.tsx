@@ -12,7 +12,7 @@ import { addItem } from "@/store/cartSlice";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
   const dispatch = useAppDispatch();
   const [imgError, setImgError] = useState(false);
   const outOfStock = product.inStock === false || (product.stock !== undefined && product.stock <= 0);
@@ -49,6 +49,8 @@ export function ProductCard({ product }: { product: Product }) {
             sizes="(max-width: 768px) 50vw, 25vw"
             className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
             onError={() => setImgError(true)}
+            loading={priority ? "eager" : "lazy"}
+            priority={priority}
           />
         ) : (
           <div className="flex h-full items-center justify-center font-serif text-5xl text-primary/25">

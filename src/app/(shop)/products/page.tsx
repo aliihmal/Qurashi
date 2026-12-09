@@ -196,9 +196,9 @@ function ProductsPageInner() {
         </div>
       ) : (
         <Stagger className="grid grid-cols-2 gap-x-6 gap-y-14 md:grid-cols-4">
-          {filtered.map((p) => (
+          {filtered.map((p, i) => (
             <motion.div key={p.id} variants={staggerItem}>
-              <ProductCard product={p} />
+              <ProductCard product={p} priority={i < 4} />
             </motion.div>
           ))}
         </Stagger>
