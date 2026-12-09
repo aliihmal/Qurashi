@@ -7,8 +7,7 @@ import { SearchX, Search } from "lucide-react";
 import { getAllProducts, getProductsByCategory } from "@/lib/api/products";
 import { getCategories } from "@/lib/api/categories";
 import { ProductCard } from "@/components/storefront/product-card";
-import { Reveal, Stagger, staggerItem } from "@/components/motion/reveal";
-import { motion } from "motion/react";
+import { Reveal } from "@/components/motion/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -204,13 +203,11 @@ function ProductsPageInner() {
           </button>
         </div>
       ) : (
-        <Stagger className="grid grid-cols-2 gap-x-6 gap-y-14 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-14 md:grid-cols-4">
           {filtered.map((p, i) => (
-            <motion.div key={p.id} variants={staggerItem}>
-              <ProductCard product={p} priority={i < 4} />
-            </motion.div>
+            <ProductCard key={p.id} product={p} priority={i < 4} />
           ))}
-        </Stagger>
+        </div>
       )}
     </div>
   );
