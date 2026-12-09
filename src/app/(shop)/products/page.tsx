@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { SearchX, Search } from "lucide-react";
 import { getAllProducts } from "@/lib/api/products";
@@ -21,6 +21,7 @@ import {
 type SortKey = "featured" | "price-asc" | "price-desc" | "name";
 
 function ProductsPageInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const categoryParam = searchParams.get("category") ?? "all";
   const queryParam = searchParams.get("q") ?? "";
@@ -29,11 +30,35 @@ function ProductsPageInner() {
   const [query, setQuery] = useState(queryParam);
   const [sort, setSort] = useState<SortKey>("featured");
 
-  // Keep filters in sync when navigating between ?category= / ?q= links
-  useEffect(() => {
+  // URL is the source of truth. Adjust local state during render when the
+  // params actually change (React's documented pattern — no effect needed).
+  // Our own debounced writes echo back identical values and are no-ops.
+  const [synced, setSynced] = useState({ c: categoryParam, q: queryParam });
+  if (synced.c !== categoryParam || synced.q !== queryParam) {
+    setSynced({ c: categoryParam, q: queryParam });
     setCategory(categoryParam);
     setQuery(queryParam);
-  }, [categoryParam, queryParam]);
+  }
+
+  function syncUrl(nextCategory: string, nextQuery: string) {
+    const params = new URLSearchParams();
+    if (nextCategory !== "all") params.set("category", nextCategory);
+    if (nextQuery.trim()) params.set("q", nextQuery.trim());
+    const qs = params.toString();
+    router.replace(qs ? `/products?${qs}` : "/products", { scroll: false });
+  }
+
+  function selectCategory(cat: string) {
+    setCategory(cat);
+    syncUrl(cat, query);
+  }
+
+  // Debounced write-through for the search box
+  useEffect(() => {
+    const t = setTimeout(() => syncUrl(category, query), 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   const { data: products, isLoading } = useQuery({
     queryKey: ["products", "all"],
@@ -106,7 +131,7 @@ function ProductsPageInner() {
             {allCategories.map((cat) => (
               <button
                 key={cat}
-                onClick={() => setCategory(cat)}
+                onClick={() => selectCategory(cat)}
                 className={`rounded-none border px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.15em] transition-all duration-300 ${
                   category === cat
                     ? "border-primary bg-primary text-background"
