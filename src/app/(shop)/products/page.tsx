@@ -101,6 +101,8 @@ function ProductsPageInner() {
     router.replace(qs ? `/products?${qs}` : "/products", { scroll: false });
   }
 
+  console.log("Filtered result:", filtered.length, "Products");
+
   return (
     <div className="mx-auto max-w-7xl px-6 py-14 sm:px-10">
       <Reveal>
@@ -198,13 +200,16 @@ function ProductsPageInner() {
           </button>
         </div>
       ) : (
-        <Stagger className="grid grid-cols-2 gap-x-6 gap-y-14 md:grid-cols-4">
-          {filtered.map((p, i) => (
-            <motion.div key={p.id} variants={staggerItem}>
-              <ProductCard product={p} priority={i < 4} />
-            </motion.div>
-          ))}
-        </Stagger>
+        <div>
+          <p className="mb-4 text-sm text-text-muted">Rendering {filtered.length} products</p>
+          <Stagger className="grid grid-cols-2 gap-x-6 gap-y-14 md:grid-cols-4">
+            {filtered.map((p, i) => (
+              <motion.div key={p.id} variants={staggerItem}>
+                <ProductCard product={p} priority={i < 4} />
+              </motion.div>
+            ))}
+          </Stagger>
+        </div>
       )}
     </div>
   );
