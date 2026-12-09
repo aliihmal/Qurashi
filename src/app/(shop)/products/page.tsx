@@ -60,9 +60,10 @@ function ProductsPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
-  const { data: products, isLoading } = useQuery({
+  const { data: products, isLoading, isError, refetch } = useQuery({
     queryKey: ["products", "all"],
     queryFn: getAllProducts,
+    retry: 2,
   });
   const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: getCategories, retry: false });
 
@@ -168,11 +169,22 @@ function ProductsPageInner() {
         </div>
       </Reveal>
 
-      {isLoading ? (
+      {isLoading || products === undefined ? (
         <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="aspect-[3/4] rounded-none" />
           ))}
+        </div>
+      ) : isError ? (
+        <div className="flex flex-col items-center gap-4 py-28 text-center">
+          <p className="font-serif text-2xl">Couldn&apos;t load the collection</p>
+          <p className="text-sm text-text-muted">The catalog is unreachable right now.</p>
+          <button
+            onClick={() => refetch()}
+            className="mt-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-primary underline underline-offset-8 transition-colors hover:text-secondary"
+          >
+            Try again
+          </button>
         </div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-28 text-center">
